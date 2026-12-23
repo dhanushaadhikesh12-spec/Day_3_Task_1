@@ -1,0 +1,71 @@
+import { useState } from "react";
+function EmployeeForm()
+{
+    const [name, setName]=useState("")
+    const [email, setEmail]=useState("")
+    const [id, setId]=useState("")
+    const [role, setRole]=useState("")
+    const [salary, setSalary]=useState("")
+
+function handlesubmit(event)
+{
+   event.preventDefault();
+    console.log("Form Submitted")
+    const employee={
+        "name":name,"id":id,"email":email,"role":role,"salary":salary
+    };
+    console.log(
+        `
+        name :${name}
+        id :${id}
+        email :${email}
+        role :${role}
+        salary :${salary}`
+    )
+    let emp=JSON.parse(localStorage.getItem("employee"))|| [];
+    emp.push(employee);
+    localStorage.setItem("employee",JSON.stringify(emp))
+    let data=JSON.parse(localStorage.getItem("employee"))|| [];
+    console.log(emp)
+}
+    return(
+        <form className="employee-form" onSubmit={handlesubmit}>
+            <div className="form-group">
+            <label htmlFor="name">Employee Name</label>
+            <input type="text" id="name" value={name} placeholder="Enter Employee Name"
+             onChange={(e)=>setName(e.target.value)}/>
+            
+            </div>
+
+            <div className="form-group">
+            <label htmlFor="id">Empolyee ID</label>
+            <input type="number" id="id" value={id} placeholder="Enter Employee Id" 
+            onChange={(e)=>setId(e.target.value)} required/>
+            </div>
+
+            <div className="form-group">
+            <label htmlFor="email">Employee Email</label>
+            <input type="email" id="email" value={email} placeholder="Enter Employee Email" 
+            onChange={(e)=>setEmail(e.target.value)}/>
+            </div>
+
+            <div className="form-group">
+            <label htmlFor="role">Employee Role</label>
+            <input type="text" id="role" value={role} placeholder="Enter Empolyee Role"
+            onChange={(e)=>setRole(e.target.value)} />
+            </div>
+
+            <div className="form-group">
+            <label htmlFor="salary">Employee Salary</label>
+            <input type="number" id="salary" value={salary} placeholder="Enter Employee Salary"
+            onChange={(e)=>setSalary(e.target.value)}/>
+            </div>
+
+            <div className="form-group">
+            <button type="submit">submit</button>
+            </div>
+        </form>
+    );
+}
+
+export default EmployeeForm
