@@ -1,20 +1,22 @@
 import { useState } from "react";
 import "./App.css";
 
-function getStoredUsers() {
-    return JSON.parse(localStorage.getItem("registeredUsers")) || [];
+// Load saved users from browser storage when the page opens
+function getSavedUsers() {
+    const data = localStorage.getItem("registeredUsers");
+    if (data) {
+        return JSON.parse(data);
+    }
+    return [];
 }
 
-function getInitials(fullName) {
-    return fullName
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() || "")
-        .join("");
+// Get the first letter of a user's name for the avatar badge
+function getFirstLetter(name) {
+    return name.trim().charAt(0).toUpperCase();
 }
 
 function App() {
+    // 1. Form input states
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [dob, setDob] = useState("");
@@ -23,36 +25,48 @@ function App() {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
 
-    const [status, setStatus] = useState({ type: "", text: "" });
+    // 2. Message, search, and stored users list
+    const [message, setMessage] = useState("");
+    const [messageType, setMessageType] = useState("");
     const [search, setSearch] = useState("");
-    const [users, setUsers] = useState(getStoredUsers);
+    const [users, setUsers] = useState(getSavedUsers);
 
+    // Helper to update both React state and localStorage together
+    function updateUsers(newList) {
+        localStorage.setItem("registeredUsers", JSON.stringify(newList));
+        setUsers(newList);
+    }
+
+    // 3. Runs when the user clicks "Register Member"
     function handleSubmit(event) {
-        event.preventDefault();
+        event.preventDefault(); // Stop the page from refreshing
 
         if (password !== confirmPassword) {
-            setStatus({ type: "error", text: "Passwords do not match." });
+            setMessage("Passwords do not match.");
+            setMessageType("error");
             return;
         }
 
         if (phone.length !== 10 || isNaN(phone)) {
-            setStatus({ type: "error", text: "Please enter a valid 10-digit phone number." });
+            setMessage("Please enter a valid 10-digit phone number.");
+            setMessageType("error");
             return;
         }
 
         const newUser = {
-            id: Date.now(),
             name: name.trim(),
             email: email.trim(),
-            dob,
-            phone
+            dob: dob,
+            phone: phone
         };
 
-        const updatedUsers = [newUser, ...users];
-        localStorage.setItem("registeredUsers", JSON.stringify(updatedUsers));
-        setUsers(updatedUsers);
-        setStatus({ type: "success", text: `${newUser.name} has been added to the directory.` });
+        // Add the new user at the top of the list
+        updateUsers([newUser, ...users]);
 
+        setMessage(newUser.name + " has been added to the directory.");
+        setMessageType("success");
+
+        // Clear all form boxes
         setName("");
         setEmail("");
         setDob("");
@@ -61,36 +75,33 @@ function App() {
         setConfirmPassword("");
     }
 
-    function deleteUser(idToRemove) {
-        const updatedUsers = users.filter((u) => u.id !== idToRemove);
-        localStorage.setItem("registeredUsers", JSON.stringify(updatedUsers));
-        setUsers(updatedUsers);
-        setStatus({ type: "info", text: "Member removed from directory." });
+    // 4. Remove one user from the list
+    function deleteUser(userToRemove) {
+        const remainingUsers = users.filter((user) => user !== userToRemove);
+        updateUsers(remainingUsers);
+        setMessage("Member removed from directory.");
+        setMessageType("info");
     }
 
-    function deleteUserByIndex(indexToRemove) {
-        const updatedUsers = users.filter((_, index) => index !== indexToRemove);
-        localStorage.setItem("registeredUsers", JSON.stringify(updatedUsers));
-        setUsers(updatedUsers);
-        setStatus({ type: "info", text: "Member removed from directory." });
-    }
-
+    // 5. Remove all users from the list
     function clearAllUsers() {
-        localStorage.removeItem("registeredUsers");
-        setUsers([]);
+        updateUsers([]);
         setSearch("");
-        setStatus({ type: "info", text: "All members cleared from directory." });
+        setMessage("All members cleared from directory.");
+        setMessageType("info");
     }
 
-    const filteredUsers = users.filter((u) => {
-        const q = search.toLowerCase();
+    // 6. Filter users based on what is typed in the search box
+    const filteredUsers = users.filter((user) => {
+        const text = search.toLowerCase();
         return (
-            u.name.toLowerCase().includes(q) ||
-            u.email.toLowerCase().includes(q) ||
-            u.phone.includes(q)
+            user.name.toLowerCase().includes(text) ||
+            user.email.toLowerCase().includes(text) ||
+            user.phone.includes(text)
         );
     });
 
+    // 7. What appears on the screen (JSX)
     return (
         <div className="app-shell">
             <header className="topbar">
@@ -103,7 +114,7 @@ function App() {
                     <div className="topbar-meta">
                         <span className="member-count">
                             <span className="status-dot" />
-                            {users.length} {users.length === 1 ? "Member" : "Members"} Stored
+                            {users.length} Members Stored
                         </span>
                     </div>
                 </div>
@@ -250,8 +261,8 @@ function App() {
                             </button>
                         </form>
 
-                        {status.text && (
-                            <div className={`alert ${status.type}`}>{status.text}</div>
+                        {message && (
+                            <div className={`alert ${messageType}`}>{message}</div>
                         )}
                     </div>
                 </section>
@@ -263,43 +274,45 @@ function App() {
                             <p>All registered accounts stored in this browser.</p>
                         </div>
 
-                        <div className="directory-controls">
-                            {users.length > 0 && (
-                                <>
-                                    <input
-                                        type="text"
-                                        className="search-input"
-                                        placeholder="Filter by name, email, or phone..."
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                    />
-                                    <button
-                                        type="button"
-                                        className="secondary-danger-btn"
-                                        onClick={clearAllUsers}
-                                    >
-                                        Clear All
-                                    </button>
-                                </>
-                            )}
-                        </div>
+                        {users.length > 0 && (
+                            <div className="directory-controls">
+                                <input
+                                    type="text"
+                                    className="search-input"
+                                    placeholder="Filter by name, email, or phone..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                />
+                                <button
+                                    type="button"
+                                    className="secondary-danger-btn"
+                                    onClick={clearAllUsers}
+                                >
+                                    Clear All
+                                </button>
+                            </div>
+                        )}
                     </div>
 
-                    {users.length === 0 ? (
+                    {users.length === 0 && (
                         <div className="empty-box">
                             <p className="empty-title">No members registered yet</p>
                             <p className="empty-sub">
                                 Complete the form above to add your first member to the directory.
                             </p>
                         </div>
-                    ) : filteredUsers.length === 0 ? (
+                    )}
+
+                    {users.length > 0 && filteredUsers.length === 0 && (
                         <div className="empty-box">
                             <p className="empty-title">No matching results</p>
                             <p className="empty-sub">
                                 Try searching with a different name, email, or phone number.
                             </p>
                         </div>
-                    ) : (
+                    )}
+
+                    {filteredUsers.length > 0 && (
                         <div className="table-wrap">
                             <table className="members-table">
                                 <thead>
@@ -311,30 +324,26 @@ function App() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredUsers.map((u, index) => (
-                                        <tr key={u.id || index}>
+                                    {filteredUsers.map((user, index) => (
+                                        <tr key={index}>
                                             <td>
                                                 <div className="member-cell">
                                                     <span className="member-avatar">
-                                                        {getInitials(u.name)}
+                                                        {getFirstLetter(user.name)}
                                                     </span>
                                                     <div>
-                                                        <div className="member-name">{u.name}</div>
-                                                        <div className="member-email">{u.email}</div>
+                                                        <div className="member-name">{user.name}</div>
+                                                        <div className="member-email">{user.email}</div>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="mono-cell">{u.dob}</td>
-                                            <td className="mono-cell">{u.phone}</td>
+                                            <td className="mono-cell">{user.dob}</td>
+                                            <td className="mono-cell">{user.phone}</td>
                                             <td className="align-right">
                                                 <button
                                                     type="button"
                                                     className="row-delete-btn"
-                                                    onClick={() =>
-                                                        u.id
-                                                            ? deleteUser(u.id)
-                                                            : deleteUserByIndex(index)
-                                                    }
+                                                    onClick={() => deleteUser(user)}
                                                 >
                                                     Remove
                                                 </button>
